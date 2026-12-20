@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>МАРКА·ЛАБ — скан-лаборатория DocsInBox · Хачо и Пури</title>
+<meta name="theme-color" content="#150C13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js" onerror="window.__zxFail=1"></script>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><div class="aur" id="aur"><i></i><i></i><i></i><i></i></div><div class="guil"></div><div class="grain"></div><div class="vig"></div></div>
+
+<header class="head">
+  <a class="brand" href="#scan"><svg width="28" height="28" viewBox="0 0 100 100" id="mark"></svg><span><b>МАРКА<i>·</i>ЛАБ</b><small>Хачо и Пури · Лиговский</small></span></a>
+  <div class="sp"></div>
+  <div class="pick"><label for="invSel">Накладная</label><select id="invSel"></select></div>
+  <button class="ib" id="sndBtn" aria-pressed="true" title="Звук">🔊</button>
+  <button class="ib" id="thBtn" title="Тема">◐</button>
+  <button class="btn pri" id="goScan">⌁ <span>Сканировать</span></button>
+</header>
+
+<div class="shell">
+  <nav class="rail" id="rail">
+    <a href="#scan" data-s="scan"><i>01</i>Сканер</a>
+    <a href="#anatomy" data-s="anatomy"><i>02</i>Анатомия</a>
+    <a href="#match" data-s="match"><i>03</i>Сверка</a>
+    <a href="#journal" data-s="journal"><i>04</i>Журнал</a>
+    <a href="#probe" data-s="probe"><i>05</i>Инспектор</a>
+    <a href="#run" data-s="run"><i>06</i>Прогон</a>
+    <div class="note"><b>Граница</b>Лаборатория декодирует код локально. Легальность марки в ЕГАИС/ЧЗ проверяет только приложение DocsInBox.</div>
+  </nav>
+
+  <main class="main">
+    <section class="hero">
+      <svg class="ros" id="rosette" viewBox="0 0 400 400"></svg>
+      <h1>Что на самом деле <em>внутри</em> кода на бутылке</h1>
+      <p>Фото акциза или DataMatrix → локальный декод → разбор строки на поля → сверка с накладной DocsInBox. Инспектор найдёт список марок в перехваченном ответе, если он там есть.</p>
+      <div class="tags">
+        <span class="tag">PDF417 <b>ЕГАИС·ФСМ</b></span><span class="tag">DataMatrix <b>ЧЗ</b></span>
+        <span class="tag">EAN-13 / GTIN-14</span><span class="tag">декод <b id="engineTag">…</b></span>
+        <span class="tag">накладных <b id="invCount">0</b></span><span class="tag">сканов <b id="scanCount">0</b></span>
+      </div>
+    </section>
+
+    <section class="sec" id="scan" style="--sec:#9A7BE8">
+      <div class="sh"><span class="sn">01</span><h2>Сканер</h2><p>Тест-этикетка, фото, камера или сырая строка. Пульт справа правит картинку вживую.</p></div>
+      <div class="card"><div class="cardh"><b>Источник</b><span class="sp"></span><span id="decState">готово</span></div>
+        <div class="cb">
+          <div class="tabs" id="srcTabs">
+            <button class="tab" data-src="test" aria-selected="true">Тест-этикетка</button>
+            <button class="tab" data-src="photo" aria-selected="false">Фото</button>
+            <button class="tab" data-src="cam" aria-selected="false">Камера</button>
+            <button class="tab" data-src="raw" aria-selected="false">Строка</button>
+          </div>
+          <div id="srcPhoto" hidden style="margin-top:11px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn sm" id="pickFile">Выбрать фото</button>
+              <button class="btn sm gh" id="pasteClip">Из буфера</button>
+              <span class="hint">или перетащи файл на область · Ctrl+V</span>
+            </div><input type="file" id="fileInp" accept="image/*" hidden>
+          </div>
+          <div id="srcRaw" hidden style="margin-top:11px">
+            <textarea id="rawInp" rows="3" placeholder="Сырая строка. GS можно писать как ␝"></textarea>
+            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+              <button class="btn pri sm" id="rawGo">Разобрать</button>
+              <button class="btn sm gh" id="rawSample">Пример ФСМ</button>
+              <button class="btn sm gh" id="rawSample2">Пример ЧЗ</button>
+            </div>
+          </div>
+          <div class="stage" id="stage">
+            <canvas id="cv"></canvas><video id="vid" playsinline muted hidden></video>
+            <div class="roi" id="roi" hidden><div class="roi-box" id="roiBox" hidden></div></div>
+            <div class="sweep" id="sweep" hidden></div><div class="flash" id="flash"></div>
+            <div class="drop" id="drop">Отпусти — разберём</div>
+            <div class="sempty" id="stageEmpty" hidden>Нет изображения</div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+            <button class="btn pri sm" id="decBtn">Декодировать</button>
+            <button class="btn sm" id="torchBtn" hidden>Фонарик</button>
+            <button class="btn sm gh" id="stopCam" hidden>Стоп камера</button>
+            <span class="hint" id="camHint"></span>
+          </div>
+          <div class="res" id="res" hidden>
+            <div class="resh"><b>Сырая строка</b><span class="fmt" id="resFmt">—</span><span class="len" id="resLen"></span><span class="sp"></span>
+              <button class="btn sm gh" id="copyRaw">Копировать</button><button class="btn ok sm" id="addScan">В журнал</button></div>
+            <div class="resb" id="resRaw"></div>
+          </div>
+          <div id="decWarn" style="margin-top:10px"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="anatomy" style="--sec:#A8E05F">
+      <div class="sh"><span class="sn">02</span><h2>Анатомия кода</h2><p>Каждый фрагмент — с позицией в строке и честной уверенностью.</p></div>
+      <div class="card"><div class="cardh"><b>Карта строки</b><span class="sp"></span><span id="anaMeta"></span></div>
+        <div class="cb"><div class="segbar" id="segbar"></div><div class="legend" id="legend"></div></div></div>
+      <div class="g2" style="margin-top:14px">
+        <div class="card"><div class="cardh"><b>Поля</b></div><div style="overflow-x:auto"><table class="ft"><tbody id="fields"></tbody></table></div></div>
+        <div class="card"><div class="cardh"><b>Байты</b><span class="sp"></span><span class="hint">UTF-8 · 128</span></div>
+          <div class="cb"><div class="hex" id="hex"></div><div class="hint" style="margin-top:8px"><code>1D</code> — разделители GS1: ими серийник отделён от криптохвоста ЧЗ.</div></div></div>
+      </div>
+    </section>
+
+    <section class="sec" id="match" style="--sec:#F0B429">
+      <div class="sh"><span class="sn">03</span><h2>Сверка с накладной</h2><p>Слой 1 — список ожидаемых марок. Слой 2 — продукт по алкокоду / GTIN. Плюс дубли.</p></div>
+      <div class="verdict" id="verdict"></div>
+      <div class="g2" style="margin-top:14px">
+        <div class="card"><div class="cardh"><b>Позиции</b><span class="sp"></span><span id="invMeta"></span></div><div class="cb"><div class="items" id="items"></div></div></div>
+        <div>
+          <div class="card"><div class="cardh"><b>Итог приёмки</b><span class="sp"></span><button class="btn sm gh" id="copySum">Копировать</button></div>
+            <div class="cb"><div class="sumg" id="sumgrid"></div><div id="rejList" style="margin-top:10px"></div></div></div>
+          <div class="card" style="margin-top:14px"><div class="cardh"><b>Ожидаемые марки</b><span class="sp"></span><button class="btn sm gh" id="clearExp">Очистить</button></div>
+            <div class="cb" id="expBox"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="journal" style="--sec:#4C8FE0">
+      <div class="sh"><span class="sn">04</span><h2>Журнал сканов</h2><p>Тяни за ⠿, выделяй, удаляй с возвратом, сохраняй виды.</p></div>
+      <div class="card">
+        <div class="tb">
+          <input type="search" id="jq" placeholder="Поиск: строка, продукт, заметка…">
+          <select id="jf"><option value="">Все вердикты</option><option value="ok">Совпало</option><option value="foreign">Чужая</option><option value="dup">Дубль</option><option value="dupx">Дубль ×</option><option value="unknown">Не распознано</option></select>
+          <select id="ji"><option value="">Все накладные</option></select>
+          <select id="js"><option value="manual">Ручной порядок</option><option value="new">Новые</option><option value="old">Старые</option><option value="verdict">Вердикт</option><option value="name">Продукт</option></select>
+          <button class="btn sm gh" id="addManual">+ Запись</button>
+          <button class="btn sm gh" id="rematch">Пересчитать</button>
+          <button class="btn sm gh" id="expJson">JSON</button><button class="btn sm gh" id="expCsv">CSV</button>
+        </div>
+        <div class="views" id="views"></div>
+        <div class="bulk" id="bulk" hidden><span id="bulkN"></span><span class="sp"></span>
+          <button class="btn sm gh" id="bulkInv">К активной</button><button class="btn dgr sm" id="bulkDel">Удалить</button><button class="btn sm gh" id="bulkClr">Снять</button></div>
+        <div id="jlist"></div>
+      </div>
+    </section>
+
+    <section class="sec" id="probe" style="--sec:#E23D4E">
+      <div class="sh"><span class="sn">05</span><h2>Инспектор ответов dxbx</h2><p>Вставь <code>debug/xhr-full-*.json</code> — найдём всё похожее на марки, с путями.</p></div>
+      <div class="card"><div class="cardh"><b>Источник</b><span class="sp"></span>
+        <button class="btn sm gh" id="probeSample">Пример</button><button class="btn sm gh" id="probeFile">Файл</button><button class="btn sm gh" id="probeClear">Очистить</button>
+        <input type="file" id="probeInp" accept=".json,.txt" hidden></div>
+        <div class="cb">
+          <textarea id="probeTxt" rows="6" placeholder='{"url":"…","body":"{…}"} — вложенные JSON-строки развернём сами'></textarea>
+          <div style="display:flex;gap:8px;margin-top:9px;align-items:center;flex-wrap:wrap">
+            <button class="btn pri sm" id="probeGo">Искать марки</button>
+            <span class="hint">алкокод 19 · КИЗ GS1 · серия+номер 10 · справка Б · GTIN</span></div>
+          <div id="probeOut" style="margin-top:12px"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="run" style="--sec:#7FA05B">
+      <div class="sh"><span class="sn">06</span><h2>Прогон выгрузки</h2><p>Этапы твоего Playwright и живая загрузка <code>deliveries.json</code>.</p></div>
+      <div class="g2">
+        <div class="card"><div class="cardh"><b>Конвейер</b><span class="sp"></span><span id="runState">остановлен</span></div>
+          <div class="cb"><div id="stages"></div>
+            <div style="display:flex;gap:8px;margin-top:11px"><button class="btn pri sm" id="runGo">Прогнать</button><button class="btn sm gh" id="runStop">Сброс</button></div>
+            <div class="log" id="runLog" style="margin-top:11px"></div></div></div>
+        <div>
+          <div class="card"><div class="cardh"><b>Данные</b></div>
+            <div class="cb"><input type="url" id="dataUrl" value="https://raw.githubusercontent.com/dimonbaranov2003-sudo/Hip_teabarcarddemo/main/data/deliveries.json">
+              <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
+                <button class="btn sm" id="loadUrl">По URL</button><button class="btn sm gh" id="loadFile">Из файла</button><button class="btn sm gh" id="loadDemo">Демо</button>
+                <input type="file" id="dataInp" accept=".json" hidden></div>
+              <div class="hint" style="margin-top:9px">Загруженное сразу попадает в шапку и в сверку.</div></div></div>
+          <div class="card" style="margin-top:14px"><div class="cardh"><b>Регулярка «Кол. пост.»</b><span class="sp"></span>
+            <label class="tg" style="padding:4px 8px"><input type="checkbox" id="rxFix" checked><s></s>Фикс</label></div>
+            <div class="cb"><div class="g2" id="regex" style="gap:10px"></div>
+              <div class="hint" style="margin-top:9px">Проверка живыми <code>RegExp</code> по настоящим заголовкам таблицы.</div></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="panel">
+    <div class="ph"><b>Пульт скана</b><span id="pMeta">—</span></div>
+    <div class="pb">
+      <div class="ctl"><div class="ch">Поворот<b id="vRot">0°</b></div><input type="range" id="cRot" min="-180" max="180" value="0"></div>
+      <div class="ctl"><div class="ch">Масштаб<b id="vZoom">1.00×</b></div><input type="range" id="cZoom" min="0.5" max="2.6" step="0.05" value="1"></div>
+      <div class="ctl"><div class="ch">Контраст<b id="vCon">100%</b></div><input type="range" id="cCon" min="40" max="260" step="5" value="100"></div>
+      <div class="ctl"><div class="ch">Яркость<b id="vBri">100%</b></div><input type="range" id="cBri" min="40" max="200" step="5" value="100"></div>
+      <div class="ctl"><div class="ch">Порог<b id="vThr">выкл</b></div><input type="range" id="cThr" min="0" max="255" value="0"></div>
+      <div class="ctl"><div class="ch">Разрешение<b id="vRes">1400</b></div><input type="range" id="cRes" min="600" max="2000" step="50" value="1400"></div>
+      <div class="hr"></div>
+      <label class="tg"><input type="checkbox" id="cInv"><s></s>Инверсия</label>
+      <label class="tg"><input type="checkbox" id="cSharp"><s></s>Резкость 3×3</label>
+      <label class="tg"><input type="checkbox" id="cRoi"><s></s>Область ROI</label>
+      <label class="tg"><input type="checkbox" id="cAuto" checked><s></s>Авто-декод</label>
+      <div class="hr"></div>
+      <div class="ch">Форматы</div><div class="chips" id="fmts"></div>
+      <div class="hr"></div>
+      <div class="ch">Пресеты</div>
+      <div class="chips"><button class="chip" data-preset="flat">Ровное</button><button class="chip" data-preset="curve">Блик</button><button class="chip" data-preset="dark">Тёмный бар</button><button class="chip" data-preset="tiny">Мелкий код</button></div>
+    </div>
+    <div class="pf"><button class="btn sm gh" id="cReset">Сброс</button><button class="btn sm gh" id="cRand">Случайно</button><button class="btn sm" id="cPng">PNG</button></div>
+  </aside>
+</div>
+
+<footer class="foot"><b>МАРКА·ЛАБ</b><span>Не отправляет данные в ЕГАИС / ЧЗ и не заменяет приёмку в DocsInBox.</span><span class="sp"></span><span>Движок: <b id="engFoot">—</b></span><span>Записей: <b id="footN">0</b></span></footer>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true">
+  <div class="dh"><b id="dTitle">Скан</b><span class="sp"></span><button class="ib" id="dClose">✕</button></div>
+  <div class="db" id="dBody"></div>
+  <div class="df"><button class="btn sm gh" id="dCopy">Копировать</button><button class="btn sm" id="dUse">В сканер</button><span class="sp"></span><button class="btn dgr sm" id="dDel">Удалить</button></div>
+</aside>
+<div class="toasts" id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>
